@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RjdJ1bY2uuc7Jbkfokczj57hzMw1kz3eu+Bf1Af7/V4=' 'sha256-/WAa+aitSNOFOzIR6xENchPY2uk48vXZSQDc1fv+GWo='; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src blob: data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vpF+MKn2/69S8CJ8yiWodLBjxaFoVbiXO1ybYGk3d2U=' 'sha256-Xe1H4Q3N1/f44dvPqjAGR5qGSyiyttsgKngtSEFR1oU='; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src blob: data:; form-action 'none'; base-uri 'none'; object-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
@@ -262,7 +262,7 @@ html:has(#mailChooser[open]) { overflow: hidden; }
   h1 { margin: 0; font-size: 2.5rem; }
 }
 </style>
-  <script type="application/json" id="vault">{"id":"65bab958f9ea6b9b7747776834c50f4b","entry":"b29ec057390205d6fb62f63283f53919","personal":{"salt":"JQ7haN39WZYAL9mifxitZi4gWFM4G4+h","iterations":2100000,"box":"pPeYKmfYaZ2NcmAY4fgb/1yDOp/TBElqX3HwehkylOyYzpYwvJgfObtO49YtjmMLkCfTAVCd0eb/G1fo"},"family":{"salt":"/wR89BE1ExX4HI1L71xaQPex+7UtWjSr","iterations":2100000,"box":"9teXzLXxU6JxEEaz3GUaIGDPii3mrzmUYXYoBreX1HOobf2N3fBNQ+n3v/5U5n66mgaVJ0meTaCyI6qF"}}</script>
+  <script type="application/json" id="vault">{"id":"20926c836caa0208bbe68714bdfe6519","entry":"45c6512ba2aca527d41837b07c94442e","personal":{"salt":"hBmjaL87+c4Bx3vBm9XxFixYw5XXxCRP","iterations":2100000,"box":"bivvLRH/+zXbJIjKp8TOMr5aUiHaMQJGLNvBqS05nnRSnk6o6JWHckSLwJ4IV2bfhJhtokDKTDtn6m6m"},"family":{"salt":"bR4O0EsURWfaZi+sLAjoPM9Biz2dYHFr","iterations":2100000,"box":"AN2VdjH7jNnR7F2bw9WSqK80uYMuUVgiZRZ9+bzUQ5naU9y96AMMxsbljzJcNE7UNbrySAmmqa7EnSGH"}}</script>
 <script type="module">// Credentials stay in this document. Only encrypted resources are requested.
 const form=document.querySelector('form'),input=document.getElementById('code');
 const show=document.getElementById('show'),message=form.querySelector('[role=alert]');
@@ -320,7 +320,8 @@ async function start({key,isOwner}){
    const bytes=await openBox(key,new Uint8Array(await res.arrayBuffer()),name);
    return new Blob([bytes],{type:mime});
  };
- // A photo push retains the catalogue URL. Only transfer new content if its
+ const initialCards=JSON.stringify(data.cards);
+ // A catalogue update retains the catalogue URL. Only transfer new content if its
  // validator changes. No background execution of an updated reader.
  function watchAlbum(apply){
    let busy=false;
@@ -331,8 +332,8 @@ async function start({key,isOwner}){
        if(version(await request(vault.entry,'HEAD'))===revision)return;
        const fresh=await catalog();
        Object.assign(images,fresh.images);
-       const {uploads,portraits}=fresh.data;
-       apply({uploads,portraits});
+       const {uploads,portraits,hiddenPhotos,cards}=fresh.data;
+       apply({uploads,portraits,hiddenPhotos},initialCards!==JSON.stringify(cards));
      }catch{/* Leave the current tree intact offline and retry later. */}
      finally{busy=false}
    }
