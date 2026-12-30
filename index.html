@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vpF+MKn2/69S8CJ8yiWodLBjxaFoVbiXO1ybYGk3d2U=' 'sha256-Xe1H4Q3N1/f44dvPqjAGR5qGSyiyttsgKngtSEFR1oU='; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src blob: data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uknA6IaV24PcO5p4qCENSlEd/OmIpwUlSTEU3jrZlZY=' 'sha256-eM5B9mTp7a8Ysr4U5O03+jfmTtJm2tGZhqyNbsNfHNM='; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src blob: data:; frame-src 'self' https://formsubmit.co; form-action 'self' https://formsubmit.co; base-uri 'none'; object-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
@@ -262,7 +262,7 @@ html:has(#mailChooser[open]) { overflow: hidden; }
   h1 { margin: 0; font-size: 2.5rem; }
 }
 </style>
-  <script type="application/json" id="vault">{"id":"20926c836caa0208bbe68714bdfe6519","entry":"45c6512ba2aca527d41837b07c94442e","personal":{"salt":"hBmjaL87+c4Bx3vBm9XxFixYw5XXxCRP","iterations":2100000,"box":"bivvLRH/+zXbJIjKp8TOMr5aUiHaMQJGLNvBqS05nnRSnk6o6JWHckSLwJ4IV2bfhJhtokDKTDtn6m6m"},"family":{"salt":"bR4O0EsURWfaZi+sLAjoPM9Biz2dYHFr","iterations":2100000,"box":"AN2VdjH7jNnR7F2bw9WSqK80uYMuUVgiZRZ9+bzUQ5naU9y96AMMxsbljzJcNE7UNbrySAmmqa7EnSGH"}}</script>
+  <script type="application/json" id="vault">{"id":"1198540c896f5c67f4ebe068c6b73b96","entry":"04d3a5e89f0ab65b66eafce34ac4591b","personal":{"salt":"tVXI6JRpmBp/ZDA6LF+DBSahzyhT93Fj","iterations":2100000,"box":"lRH96nbJzyGHdOXIb1xP2CtSeXWCNZlIm6Wr9Jp7bjiO7NqqUnB36ivbEyKFZqMSXH8PKqHn9maQBPRL"},"family":{"salt":"6cwSkK0AQbWWHm171IxZ49OMn2TIOQZR","iterations":2100000,"box":"lm0+R3eYL86dZ76xYScrFxBgHJgcMSG5ji2Al86lwsGyttFTsvUVu5OhjOG7SlUDtFqd1YxBwuHOoJW9"}}</script>
 <script type="module">// Credentials stay in this document. Only encrypted resources are requested.
 const form=document.querySelector('form'),input=document.getElementById('code');
 const show=document.getElementById('show'),message=form.querySelector('[role=alert]');
@@ -313,7 +313,7 @@ async function start({key,isOwner}){
    revision=version(res);
    return bundle;
  }
- const {html,code,css,edition,data,geography,images}=await catalog();
+ const {html,code,css,edition,data,geography,images,previews}=await catalog();
  const loadImage=async hash=>{
    const {name,mime}=images[hash];
    const res=await request(name);
@@ -332,6 +332,8 @@ async function start({key,isOwner}){
        if(version(await request(vault.entry,'HEAD'))===revision)return;
        const fresh=await catalog();
        Object.assign(images,fresh.images);
+       for(const hash of Object.keys(previews))if(!fresh.previews[hash])delete previews[hash];
+       Object.assign(previews,fresh.previews);
        const {uploads,portraits,hiddenPhotos,cards}=fresh.data;
        apply({uploads,portraits,hiddenPhotos},initialCards!==JSON.stringify(cards));
      }catch{/* Leave the current tree intact offline and retry later. */}
@@ -339,6 +341,59 @@ async function start({key,isOwner}){
    }
    setInterval(check,60000);
    document.addEventListener('visibilitychange',check);
+ }
+ // Use FormSubmit's native file POST. Its AJAX endpoint accepts the form
+ // text but can silently drop binary parts. Only our own receipt is success.
+ async function sendProposal({topic,text,author,card,person,part,parts},files){
+   const id=crypto.randomUUID();
+   const receipt=new URL('receipt.html',location.href);
+   receipt.searchParams.set('id',id);
+   const target=document.createElement('iframe'),post=document.createElement('form');
+   target.name='send-'+id;
+   target.title='Подтверждение отправки';
+   target.setAttribute('sandbox','allow-forms allow-same-origin');
+   target.hidden=post.hidden=true;
+   post.method='post';post.enctype='multipart/form-data';post.target=target.name;
+   post.action='https://formsubmit.co/'+encodeURIComponent(edition.contact).replace('%40','@');
+   function add(name,value){
+     const input=document.createElement('input');
+     input.name=name;input.type='hidden';input.value=value;post.append(input);
+   }
+   const suffix=parts>1?' · '+part+' из '+parts:'';
+   add('_url',new URL('./',location.href).href);
+   add('_next',receipt.href);
+   add('_captcha','false');
+   add('_subject','Древо · '+topic+' · карточка '+card+suffix);
+   add('Карточка',person+' · № '+card);
+   add('Тема',topic+suffix);
+   if(author)add('От кого',author);
+   add('Сообщение',text||'Вложения к карточке');
+   for(const [index,file] of files.entries()){
+     const input=document.createElement('input'),transfer=new DataTransfer();
+     input.type='file';input.name='attachment'+(index||'');
+     transfer.items.add(file);input.files=transfer.files;
+     if(input.files.length!==1||input.files[0].size!==file.size)return {ok:false,error:'file'};
+     post.append(input);
+   }
+   return new Promise(resolve=>{
+     function end(ok){
+       clearTimeout(timer);
+       target.onload=null;target.remove();post.remove();
+       resolve(ok?{ok:true}:{ok:false,error:'unknown'});
+     }
+     const timer=setTimeout(()=>end(false),90000);
+     target.onload=()=>{
+       try{
+         const doc=target.contentDocument;
+         if(doc?.URL==='about:blank')return;
+         end(doc?.URL===receipt.href&&doc.querySelector('meta[name="drevo-receipt"]')!==null);
+       }catch{end(false)}
+     };
+     try{
+       document.body.append(target,post);
+       post.submit();
+     }catch{end(false)}
+   });
  }
  // Both markup and executable code come from the authenticated package.
  // An independent CSP hash also pins this exact release of the reader.
@@ -348,7 +403,7 @@ async function start({key,isOwner}){
  input.value='';
  document.body.innerHTML=html;
  const script=document.createElement('script');
- script.session={edition,data,geography,loadImage,watchAlbum,isOwner};
+ script.session={sendProposal,previews,edition,data,geography,loadImage,watchAlbum,isOwner};
  script.textContent=code;
  document.body.append(script);
  script.remove();
